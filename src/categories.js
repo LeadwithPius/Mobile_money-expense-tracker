@@ -17,6 +17,7 @@ export const PAYMENT_CATEGORIES = [
 ];
 
 export const RECEIVED_CATEGORIES = [
+  "Money Received",
   "Salary",
   "Business Income",
   "Gift",

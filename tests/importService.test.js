@@ -241,3 +241,59 @@ test("concurrent copies of one message are saved only once", async () => {
   expect(savedTransactions).toHaveLength(1);
   expect(saveTransactions).toHaveBeenCalledTimes(1);
 });
+
+const SHOPRITE =
+  "Yello. Payment of ZMW 45.00 to Shoprite Lusaka successful at " +
+  "2026-10-08 12:00:00. Your new balance: 91.00 ZMW. " +
+  "Financial Transaction ID: 10000000003.";
+
+const UNKNOWN_PAYMENT =
+  "Yello. Payment of ZMW 25.00 to Example Shop successful at " +
+  "2026-10-08 13:00:00. Your new balance: 66.00 ZMW. " +
+  "Financial Transaction ID: 10000000004.";
+
+test("uses learned merchant rules during SMS import", async () => {
+  const rules = [{
+    counterparty: "Shoprite Lusaka",
+    normalizedCounterparty: "shoprite lusaka",
+    category: "Other",
+    countsAsExpense: true
+  }];
+
+  const result = await importMessages(SHOPRITE, { rules });
+
+  expect(result.added).toBe(1);
+  expect(savedTransactions[0]).toMatchObject({
+    category: "Other",
+    categorySource: "user_rule",
+    needsCategoryReview: false,
+    countsAsExpense: true
+  });
+});
+
+test("applies optional AI suggestions without confirming them", async () => {
+  const enrich = async (transactions) => ({
+    transactions: transactions.map((transaction) => ({
+      ...transaction,
+      category: "Groceries",
+      categorySource: "ai",
+      aiConfidence: 0.92,
+      needsCategoryReview: true,
+      countsAsExpense: true
+    })),
+    applied: 1
+  });
+
+  const result = await importMessages(UNKNOWN_PAYMENT, { enrich });
+
+  expect(result.aiApplied).toBe(1);
+  expect(result.aiError).toBeNull();
+  expect(savedTransactions[0]).toMatchObject({
+    category: "Groceries",
+    categorySource: "ai",
+    aiConfidence: 0.92,
+    needsCategoryReview: true,
+    countsAsExpense: true
+  });
+});
+

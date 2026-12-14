@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
-import { money, dateLabel, isPending } from "./format.js";
+import { money, dateLabel, isPending, monthOf, monthLabel, shiftMonth } from "./format.js";
 
 const NAV = [
   ["dashboard", "Dashboard", "⌂"],
@@ -38,7 +38,13 @@ const BUDGETS = [
   { name:"Entertainment", spent:75000, limit:150000, color:"purple" }
 ];
 
-const CATEGORIES = ["Uncategorized","Groceries","Food & Dining","Transport","Utilities","Rent","Education","Healthcare","Shopping","Entertainment","Salary","Business Income","Transfer","Other"];
+const PAYMENT_CATEGORIES = ["Airtime","Mobile Data","Groceries","Food & Dining","Transport","Utilities","Rent","Education","Healthcare","Shopping","Entertainment","Transfer","Other"];
+const RECEIVED_CATEGORIES = ["Money Received","Salary","Business Income","Gift","Refund","Loan Received","Transfer","Other Money Received"];
+const categoryOptions = (transaction) => transaction.type === "received"
+  ? RECEIVED_CATEGORIES
+  : transaction.type === "withdrawal"
+    ? ["Cash Withdrawal"]
+    : PAYMENT_CATEGORIES;
 
 function fmt(value) { return money(value); }
 function Icon({ children }) { return <span className="icon" aria-hidden="true">{children}</span>; }
@@ -66,7 +72,9 @@ export default function App() {
   const [smsText, setSmsText] = useState("");
   const [importing, setImporting] = useState(false);
   const [toast, setToast] = useState("");
-  const [month, setMonth] = useState("December 2026");
+  const [summary, setSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState("");
+  const [month, setMonth] = useState(monthOf());
   const [budgetPeriod, setBudgetPeriod] = useState("December 2026");
   const [aiEnabled, setAiEnabled] = useState(true);
   const [alertsEnabled, setAlertsEnabled] = useState(true);
@@ -76,23 +84,39 @@ export default function App() {
     try {
       const result = await api.transactions();
       setBackendAvailable(true);
-      if (Array.isArray(result.transactions) && result.transactions.length) {
-        setTransactions(result.transactions.map(t => ({...t, provider:"MTN MoMo", status:isPending(t) ? "Review" : "Confirmed"})));
-        setUsingDemo(false);
-      } else {
-        setTransactions(DEMO_TRANSACTIONS);
-        setUsingDemo(true);
-      }
+      const liveTransactions = Array.isArray(result.transactions) ? result.transactions : [];
+      setTransactions(liveTransactions.map(t => ({
+        ...t,
+        provider: "MTN MoMo",
+        status: isPending(t) ? "Review" : "Confirmed"
+      })));
+      setUsingDemo(false);
       setApiError("");
+      await refreshSummary(month);
     } catch (error) {
       setBackendAvailable(false);
       setTransactions(DEMO_TRANSACTIONS);
       setUsingDemo(true);
+      setSummary(null);
       setApiError(error.message);
     }
   }
 
+  async function refreshSummary(selectedMonth = month) {
+    try {
+      const result = await api.summary(selectedMonth);
+      setSummary(result);
+      setSummaryError("");
+    } catch (error) {
+      setSummary(null);
+      setSummaryError(error.message);
+    }
+  }
+
   useEffect(() => { refreshTransactions(); }, []);
+  useEffect(() => {
+    if (backendAvailable) refreshSummary(month);
+  }, [month]);
 
   const pending = transactions.filter(t => t.status === "Review" || isPending(t)).length;
   const visibleTransactions = useMemo(() => transactions.filter(t => {
@@ -121,7 +145,9 @@ export default function App() {
     setImporting(true);
     try {
       const result = await api.importText(smsText);
-      setToast(result.added + " transactions imported. " + result.duplicates + " duplicates skipped.");
+      const reviewCount = (result.needsReview || []).length;
+      const failedCount = (result.failed || []).length;
+      setToast(`${result.added} imported · ${result.duplicates} duplicates skipped · ${reviewCount} need review · ${failedCount} unsupported messages${result.aiError ? " · AI suggestions unavailable" : ""}.`);
       setSmsText("");
       setShowImport(false);
       await refreshTransactions();
@@ -168,15 +194,15 @@ export default function App() {
       </header>
 
       <div className="content">
-        <div className="demo-banner"><span>✦</span><div><strong>Interactive product preview</strong><small>Dashboard totals, wallet balances, budgets and reports use illustrative data. The transaction list connects to your local API when available.</small></div><Badge tone="demo">{usingDemo ? "DEMO MODE" : "SAMPLE INSIGHTS"}</Badge></div>
+        <div className="demo-banner"><span>✦</span><div><strong>Interactive product preview</strong><small>Transactions and selected-month totals connect to the local API. Wallet balances, budgets and historical charts remain illustrative until those features are implemented.</small></div><Badge tone="demo">{usingDemo ? "DEMO MODE" : "LIVE TRANSACTIONS"}</Badge></div>
         {apiError && <div className="api-banner">Backend connection not available. The interface is using sample data while the API is prepared. <button onClick={refreshTransactions}>Retry</button></div>}
         {toast && <div className="toast-banner" role="status">{toast}<button onClick={() => setToast("")}>×</button></div>}
 
-        {active === "dashboard" && <Dashboard onNavigate={setActive} transactions={transactions} />}
+        {active === "dashboard" && <Dashboard onNavigate={setActive} transactions={transactions} summary={summary} usingDemo={usingDemo} />}
         {active === "transactions" && <Transactions transactions={visibleTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onCategory={correctCategory} onImport={() => setShowImport(v => !v)} showImport={showImport} smsText={smsText} setSmsText={setSmsText} importing={importing} importMessages={importMessages} backendAvailable={backendAvailable} />}
         {active === "budgets" && <Budgets period={budgetPeriod} setPeriod={setBudgetPeriod} />}
         {active === "wallets" && <Wallets />}
-        {active === "reports" && <Reports month={month} setMonth={setMonth} />}
+        {active === "reports" && <Reports month={month} setMonth={setMonth} summary={summary} usingDemo={usingDemo} summaryError={summaryError} />}
         {active === "settings" && <Settings aiEnabled={aiEnabled} setAiEnabled={setAiEnabled} alertsEnabled={alertsEnabled} setAlertsEnabled={setAlertsEnabled} privacyMode={privacyMode} setPrivacyMode={setPrivacyMode} exportCsv={exportCsv} />}
       </div>
       <footer className="footer">Spendwise <span>·</span> A clearer view of your money <span className="footer-right">Zambia · ZMW</span></footer>
@@ -184,20 +210,42 @@ export default function App() {
   </div>;
 }
 
-function Dashboard({ onNavigate, transactions }) {
+function Dashboard({ onNavigate, transactions, summary, usingDemo }) {
   const recent = transactions.slice(0,5);
+  const received = usingDemo ? 2485000 : (summary?.received ?? 0);
+  const confirmedSpending = usingDemo ? 1562000 : (summary?.confirmedSpending ?? 0);
+  const needsReviewCount = usingDemo ? 1 : (summary?.needsReviewCount ?? 0);
+  const undecidedPayments = usingDemo ? 216300 : (summary?.undecidedPayments ?? 0);
+  const categoryRows = usingDemo
+    ? [
+        { category: "Groceries", amount: 468000, percentage: 30 },
+        { category: "Housing", amount: 359200, percentage: 23 },
+        { category: "Transport", amount: 249900, percentage: 16 },
+        { category: "Utilities", amount: 187400, percentage: 12 },
+        { category: "Other", amount: 297500, percentage: 19 }
+      ]
+    : (summary?.categories ?? []).map(row => ({
+        category: row.category,
+        amount: row.confirmed + row.suggested,
+        percentage: 0
+      }));
+  const categoryTotal = categoryRows.reduce((total, row) => total + row.amount, 0);
+  categoryRows.forEach(row => {
+    row.percentage = categoryTotal ? Math.round(row.amount / categoryTotal * 100) : 0;
+  });
+  const categoryClasses = ["cat-green", "cat-orange", "cat-blue", "cat-purple", "cat-grey"];
   return <>
     <div className="welcome-row"><div><p className="eyebrow">MONDAY, 14 DECEMBER 2026</p><h1>Your money at a glance<span>.</span></h1><p className="page-subtitle">Here’s what’s happening with your finances.</p></div><button className="button-primary" onClick={() => onNavigate("transactions")}>＋ Add transaction</button></div>
     <div className="metric-grid">
-      <Metric label="Total income" value="K 24,850.00" note="This month" icon="↙" tone="mint" trend="↑ 12.8% vs last month"/>
-      <Metric label="Total expenses" value="K 15,620.00" note="This month" icon="↗" tone="peach" trend="↓ 4.2% vs last month"/>
-      <Metric label="Available balance" value="K 10,330.00" note="Across 5 wallets" icon="◈" tone="lavender" trend="Across all your accounts"/>
-      <Metric label="Savings rate" value="37.2%" note="This month" icon="✳" tone="sky" trend="↑ 5.6% vs last month"/>
+      <Metric label="Money received" value={fmt(received)} note="Selected month" icon="↙" tone="mint" trend={usingDemo ? "Illustrative preview figure" : "All recorded incoming transactions"}/>
+      <Metric label="Confirmed spending" value={fmt(confirmedSpending)} note="Selected month" icon="↗" tone="peach" trend={usingDemo ? "Illustrative preview figure" : "Reviewed payments marked as expenses"}/>
+      <Metric label="Transactions to review" value={String(needsReviewCount)} note="Needs attention" icon="◈" tone="lavender" trend={usingDemo ? "Illustrative preview count" : "Includes unconfirmed classifications"}/>
+      <Metric label="Undecided payments" value={fmt(undecidedPayments)} note="Selected month" icon="✳" tone="sky" trend={usingDemo ? "Illustrative preview figure" : "Not counted as confirmed spending"}/>
     </div>
     <div className="dashboard-grid">
       <section className="panel spending-panel">
-        <SectionHeading title="Cash flow" sub="Income compared with expenses" action={<select className="select-compact" defaultValue="6 months"><option>6 months</option><option>12 months</option></select>}/>
-        <div className="chart-legend"><span><i className="legend-dot income-dot"/>Income</span><span><i className="legend-dot expense-dot"/>Expenses</span><strong>Net cash flow <b>K 9,230.00</b></strong></div>
+        <SectionHeading title="Cash flow" sub="Historical chart is illustrative until monthly trend aggregation is added" action={<Badge tone="demo">SAMPLE TREND</Badge>}/>
+        <div className="chart-legend"><span><i className="legend-dot income-dot"/>Income</span><span><i className="legend-dot expense-dot"/>Expenses</span><strong>Historical comparison <b>Illustrative</b></strong></div>
         <div className="bar-chart">
           {[
             ["Jul",72,48],["Aug",84,58],["Sep",66,50],["Oct",92,62],["Nov",78,55],["Dec",96,61]
@@ -207,16 +255,17 @@ function Dashboard({ onNavigate, transactions }) {
       </section>
       <section className="panel category-panel">
         <SectionHeading title="Where it goes" sub="Spending by category" action={<button className="text-action" onClick={() => onNavigate("reports")}>View report →</button>}/>
-        <div className="donut-wrap"><div className="donut"><div><strong>K 15,620</strong><small>Total spent</small></div></div></div>
+        <div className="donut-wrap"><div className="donut"><div><strong>{fmt(categoryTotal)}</strong><small>Recorded spending</small></div></div></div>
         <div className="category-legend">
-          {[["Groceries","K 4,680","30%","cat-green"],["Housing","K 3,592","23%","cat-orange"],["Transport","K 2,499","16%","cat-blue"],["Utilities","K 1,874","12%","cat-purple"],["Other","K 2,975","19%","cat-grey"]].map(row=><div className="category-row" key={row[0]}><i className={"legend-dot "+row[3]}/><span>{row[0]}</span><strong>{row[1]}</strong><small>{row[2]}</small></div>)}
+          {categoryRows.map((row,index)=><div className="category-row" key={row.category}><i className={"legend-dot "+categoryClasses[index % categoryClasses.length]}/><span>{row.category}</span><strong>{fmt(row.amount)}</strong><small>{row.percentage}%</small></div>)}
+          {categoryRows.length===0&&<p className="muted-note">No reviewed spending categories are available for this month yet.</p>}
         </div>
       </section>
     </div>
     <div className="lower-grid">
       <section className="panel wallet-panel">
         <SectionHeading title="Your wallets" sub="Balances across your accounts" action={<button className="text-action" onClick={() => onNavigate("wallets")}>All wallets →</button>}/>
-        <div className="wallet-mini-grid">{WALLETS.slice(0,4).map(w=><div className="wallet-mini" key={w.name}><div className={"wallet-logo "+w.color}>{w.short}</div><div className="wallet-info"><strong>{w.name}</strong><small>{w.number}</small></div><b>{fmt(w.balance)}</b></div>)}</div>
+        {usingDemo ? <div className="wallet-mini-grid">{WALLETS.slice(0,4).map(w=><div className="wallet-mini" key={w.name}><div className={"wallet-logo "+w.color}>{w.short}</div><div className="wallet-info"><strong>{w.name}</strong><small>{w.number}</small></div><b>{fmt(w.balance)}</b></div>)}</div> : <div className="wallet-note"><p>Wallet balances are not yet calculated from imported messages. Add opening balances and wallet reconciliation before treating any figure as available cash.</p></div>}
       </section>
       <section className="panel recent-panel">
         <SectionHeading title="Recent transactions" sub="Your latest activity" action={<button className="text-action" onClick={() => onNavigate("transactions")}>View all →</button>}/>
@@ -233,7 +282,7 @@ function Transactions({ transactions, search, setSearch, filter, setFilter, onCa
     <div className="transaction-toolbar"><label className="table-search"><Icon>⌕</Icon><input placeholder="Search description, category or ID..." value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filter-pills">{["All","Income","Expenses","Needs review"].map(v=><button key={v} className={filter===v?"filter-pill active":"filter-pill"} onClick={()=>setFilter(v)}>{v}</button>)}</div><button className="button-outline" onClick={()=>setFilter("All")}>↻ Reset</button></div>
     <section className="panel table-panel"><div className="table-title"><div><h2>All transactions</h2><p>{transactions.length} records shown</p></div><Badge tone="success">ZMW ACCOUNT</Badge></div>
       <div className="table-scroll"><table><thead><tr><th>DESCRIPTION</th><th>DATE</th><th>CATEGORY</th><th>ACCOUNT</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
-        {transactions.map(t=><tr key={t.id}><td><div className="table-merchant"><div className="merchant-avatar">{(t.counterparty||"T").slice(0,1).toUpperCase()}</div><div><strong>{t.counterparty||"Unknown"}</strong><small>Ref: {t.id}</small></div></div></td><td>{dateLabel(t.occurredAt)}</td><td><select className="category-select" value={CATEGORIES.includes(t.category) ? t.category : "Other"} onChange={e=>onCategory(t,e.target.value)}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></td><td><span className="account-chip">{t.provider||"MTN MoMo"}</span></td><td className={t.type==="received"?"positive amount-cell":"amount-cell"}>{t.type==="received"?"+":"−"}{fmt(t.amount)}</td><td><Badge tone={t.status==="Review"?"warning":"success"}>{t.status||"Confirmed"}</Badge></td></tr>)}
+        {transactions.map(t=><tr key={t.id}><td><div className="table-merchant"><div className="merchant-avatar">{(t.counterparty||"T").slice(0,1).toUpperCase()}</div><div><strong>{t.counterparty||"Unknown"}</strong><small>Ref: {t.id}</small></div></div></td><td>{dateLabel(t.occurredAt)}</td><td><select className="category-select" value={categoryOptions(t).includes(t.category) ? t.category : ""} onChange={e=>onCategory(t,e.target.value)}><option value="" disabled>{t.category || "Select category"}</option>{categoryOptions(t).map(c=><option key={c}>{c}</option>)}</select></td><td><span className="account-chip">{t.provider||"MTN MoMo"}</span></td><td className={t.type==="received"?"positive amount-cell":"amount-cell"}>{t.type==="received"?"+":"−"}{fmt(t.amount)}</td><td><Badge tone={t.status==="Review"?"warning":"success"}>{t.status||"Confirmed"}</Badge></td></tr>)}
         {transactions.length===0&&<tr><td colSpan="6" className="empty-cell">No transactions match these filters.</td></tr>}
       </tbody></table></div>
       <div className="table-footer"><span>Showing {transactions.length} transactions</span><span>Amounts displayed in ZMW</span></div>
@@ -262,12 +311,16 @@ function Wallets() {
   </>;
 }
 
-function Reports({ month, setMonth }) {
+function Reports({ month, setMonth, summary, usingDemo, summaryError }) {
+  const reportReceived = usingDemo ? 2485000 : (summary?.received ?? 0);
+  const reportConfirmed = usingDemo ? 1562000 : (summary?.confirmedSpending ?? 0);
+  const reportSuggested = usingDemo ? 0 : (summary?.suggestedSpending ?? 0);
+  const reportMonths = Array.from({ length: 6 }, (_, index) => shiftMonth(month, -index));
   return <>
     <div className="welcome-row"><div><p className="eyebrow">KNOW YOUR NUMBERS</p><h1>Financial reports<span>.</span></h1><p className="page-subtitle">A clearer picture of your financial habits over time.</p></div><button className="button-outline" onClick={()=>alert("PDF report generation will be added in the reporting phase.")}>⇩ Export report</button></div>
-    <div className="report-controls"><div><small>REPORTING PERIOD</small><strong>{month}</strong></div><select className="select-compact" value={month} onChange={e=>setMonth(e.target.value)}><option>December 2026</option><option>November 2026</option><option>October 2026</option></select></div>
-    <div className="metric-grid report-metrics"><Metric label="Income" value="K 24,850.00" note="Selected period" icon="↙" tone="mint" trend="All recorded inflows"/><Metric label="Expenses" value="K 15,620.00" note="Selected period" icon="↗" tone="peach" trend="Confirmed + suggested"/><Metric label="Net cash flow" value="K 9,230.00" note="Selected period" icon="◈" tone="lavender" trend="Income less expenses"/></div>
-    <section className="panel report-chart-panel"><SectionHeading title="Income vs expenses" sub="Six-month comparison · illustrative data"/><div className="report-bars">{[["Jul",60,42],["Aug",70,50],["Sep",55,39],["Oct",82,57],["Nov",73,51],["Dec",95,62]].map(([m,a,b])=><div className="report-bar-col" key={m}><div className="report-bar-pair"><i style={{height:a+"%"}}/><i style={{height:b+"%"}}/></div><small>{m}</small></div>)}</div><div className="chart-legend"><span><i className="legend-dot income-dot"/>Income</span><span><i className="legend-dot expense-dot"/>Expenses</span></div></section>
+    <div className="report-controls"><div><small>REPORTING PERIOD</small><strong>{monthLabel(month)}</strong></div><select className="select-compact" value={month} onChange={e=>setMonth(e.target.value)}>{reportMonths.map(value=><option key={value} value={value}>{monthLabel(value)}</option>)}</select></div>
+    <div className="metric-grid report-metrics"><Metric label="Money received" value={fmt(reportReceived)} note="Selected period" icon="↙" tone="mint" trend="Recorded incoming transactions"/><Metric label="Confirmed spending" value={fmt(reportConfirmed)} note="Selected period" icon="↗" tone="peach" trend="Reviewed payments marked as expenses"/><Metric label="Suggested spending" value={fmt(reportSuggested)} note="Awaiting confirmation" icon="◈" tone="lavender" trend="Not yet confirmed by you"/></div>{summaryError && !usingDemo && <p className="muted-note">Could not load this report: {summaryError}</p>}
+    <section className="panel report-chart-panel"><SectionHeading title="Income vs expenses" sub="Six-month trend is illustrative; selected-month totals above come from the API when connected."/><div className="report-bars">{[["Jul",60,42],["Aug",70,50],["Sep",55,39],["Oct",82,57],["Nov",73,51],["Dec",95,62]].map(([m,a,b])=><div className="report-bar-col" key={m}><div className="report-bar-pair"><i style={{height:a+"%"}}/><i style={{height:b+"%"}}/></div><small>{m}</small></div>)}</div><div className="chart-legend"><span><i className="legend-dot income-dot"/>Income</span><span><i className="legend-dot expense-dot"/>Expenses</span></div></section>
     <div className="panel report-insight"><div className="insight-icon">✦</div><div><strong>Your spending insight</strong><p>Groceries and housing make up 53% of this month's illustrative expenditure. Reviewing recurring costs in these categories could help identify savings opportunities.</p></div></div>
   </>;
 }

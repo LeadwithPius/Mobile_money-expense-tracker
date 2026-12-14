@@ -1,88 +1,109 @@
-# Mobile Money Expense Tracker
+# Spendwise — Zambia Mobile Money Expense Tracker
 
-A local Node.js prototype that turns MTN Zambia SMS messages into categorized
-transactions. It currently runs in the terminal. A web dashboard, database-backed
-API, authentication, and optional AI categorization are future work.
+Spendwise turns MTN Zambia mobile-money SMS messages into searchable transactions, reviewable categories and monthly spending summaries. The web application is built with React and Vite; the local API and import pipeline use Node.js.
 
-## Implemented
+All amounts are stored as integer ngwee (for example, `900` means ZMW 9.00). Monthly calculations use the `Africa/Lusaka` timezone.
 
-- MTN payments, received money, and withdrawals, including timestamp variations.
-- Monetary values stored as integer ngwee: `900` means ZMW 9.00.
-- Airtime and Mobile Data rules; unclear payments stay Uncategorized.
-- Duplicate checks by provider and transaction ID; missing/conflicting IDs need review.
-- Local JSON storage preserving prior records and user category corrections.
-- Interactive category review and expense/transfer selection.
-- All-time and monthly summaries separating confirmed and suggested spending.
-- Vitest parser, categorizer, deduplication and summary tests with fictional fixtures.
+## Current capabilities
 
-## Setup
+- Parse supported MTN payments, received-money messages and withdrawals.
+- Deduplicate transactions by provider and transaction reference; hold missing-ID and conflicting messages for review.
+- Categorise Airtime and Mobile Data, apply merchant keyword suggestions, and remember user-confirmed merchant rules.
+- Optionally request AI category suggestions for otherwise uncategorised payments. AI suggestions remain unconfirmed and can never block an SMS import.
+- Review and correct categories, including applying a confirmed merchant choice to similar pending payments.
+- Browse transactions and view monthly summaries through the web application.
+- Keep a local JSON data store with atomic file replacement.
 
-Use a supported Node.js LTS version compatible with the locked dependencies.
-This checkout was validated with Node.js 24.19.0.
+## Requirements
 
-```bash
+- Node.js 22.12+ (Node.js 24 LTS is recommended).
+- npm.
+
+## Install and run the tests
+
+From the repository root:
+
+```powershell
 npm ci
-mkdir -p private
-```
-
-Create `private/messages.txt` locally, with one complete SMS per line. Blank lines
-are ignored. Do not commit real financial messages.
-
-```bash
 npm test
-npm start
-npm run review
-npm run summary
-npm run summary -- 2026-10
 ```
 
-`npm start` imports new records into `private/transactions.json`. Repeated imports
-skip matching records. Missing-ID or conflicting messages are held out and reported
-by source line. Their original text remains in messages.txt.
+## Run the web application locally
 
-`npm run review` saves each confirmed category correction. Run imports and reviews
-one at a time: the JSON store does not support concurrent writers.
+Open two PowerShell terminals.
 
-`npm run summary` reads saved records without changing them. Monthly reports use
-Africa/Lusaka time. Received money is not automatically income. Withdrawals are
-cash transfers, not automatically spending. Unknown expense treatment stays visible.
-Confirmed spending requires completed review; rule suggestions remain separate.
-Amount totals exclude fees, which are reported separately, including unknown-fee
-counts. These totals are not a current wallet balance and exclude held messages.
+Terminal 1 — start the API:
 
-## Files
+```powershell
+cd path\to\Mobile_money-expense-tracker
+npm run start:server
+```
 
-| File | Purpose |
+Terminal 2 — start the Vite development server:
+
+```powershell
+cd path\to\Mobile_money-expense-tracker\web
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the API at `http://127.0.0.1:3001`.
+
+To build the frontend and serve it from the Node API instead:
+
+```powershell
+cd path\to\Mobile_money-expense-tracker\web
+npm install
+npm run build
+
+cd ..
+npm run start:server
+```
+
+The API serves `web/dist` automatically when that folder exists.
+
+## Optional AI suggestions
+
+AI categorisation is disabled by default. To enable it, set the Anthropic API key in the API terminal before starting the server:
+
+```powershell
+$env:ANTHROPIC_API_KEY = "your-key"
+npm run start:server
+```
+
+You can optionally set `ANTHROPIC_MODEL` to override the default model. The AI request is limited to a masked merchant/counterparty name and an amount in ZMW; the full SMS, transaction reference, balance and phone numbers are not sent. Suggestions are always marked as requiring user review.
+
+## Local data and privacy
+
+The application stores transactions and learned merchant rules in the ignored `private\` directory. Do not commit real SMS messages, transaction exports, API keys or personal financial data. Use fictional fixtures when sharing logs or screenshots.
+
+**Important:** this is currently a local, single-user prototype. The API has no authentication or user separation and binds to `127.0.0.1` by default. Do not expose it directly to the public internet or use it as a multi-user hosted service. PostgreSQL persistence, authentication, account ownership, backups and deployment hardening are later phases.
+
+## Project structure
+
+| Path | Purpose |
 | --- | --- |
-| `src/mtn.js` | MTN extraction and validation |
-| `src/categorizer.js` | Initial category suggestions |
-| `src/deduplicator.js` | Duplicate/conflict checks |
-| `src/storage.js` | JSON reads and atomic file replacement |
-| `src/index.js` | Import command |
-| `src/review.js` | Category review command |
-| `src/summaryService.js` | Reusable summary calculations |
-| `src/summary.js` | Summary command |
-| `tests/` | Automated tests |
+| `src/mtn.js` | MTN SMS parsing and validation |
+| `src/categorizer.js` | Transaction type, merchant and learned-rule categorisation |
+| `src/merchantRules.js` | Merchant normalisation, keyword suggestions and learned rules |
+| `src/deduplicator.js` | Duplicate and conflict handling |
+| `src/importService.js` | SMS import pipeline |
+| `src/storage.js` | Atomic JSON transaction storage |
+| `src/reviewService.js` | Category review and merchant-rule learning |
+| `src/summaryService.js` | ZMW and Lusaka-timezone summaries |
+| `src/aiCategorizer.js` | Optional privacy-limited AI suggestions |
+| `server/` | HTTP API and static frontend server |
+| `web/` | React/Vite web application |
+| `tests/` | Vitest tests and fictional fixtures |
 
-## Privacy and limitations
+## Useful commands
 
-The whole `private/` folder, dependencies and `.env` are ignored. Ignoring files does
-not remove previously committed copies from history. Earlier commits must be handled
-separately if private data was published. Use fictional data for demos and tests.
-Category review displays counterparties locally; summaries show aggregate amounts.
-
-The parser does not authenticate SMS senders, extract fees, or support every MTN
-format. Missing IDs need a future review/import workflow. There is no API,
-authentication, PostgreSQL storage, M-Pesa parser, or frontend in this version.
-
-## Next steps
-
-1. Add a durable review workflow for missing-ID and conflicting messages.
-2. Test and improve category review, including editing previously reviewed entries.
-3. Build a local dashboard and import/review interface around these modules.
-4. Add a database/API and user separation before supporting multiple users.
-5. Add optional AI suggestions with user overrides.
-
-## Author
-
-Bruce Pius — [GitHub](https://github.com/LeadwithPius)
+```powershell
+npm test
+npm start                 # Legacy CLI import workflow
+npm run review            # Legacy CLI category review
+npm run summary           # Legacy CLI summary
+npm run start:server      # Local HTTP API
+npm run dev:web           # Vite development server
+npm run build:web         # Production frontend build
+```

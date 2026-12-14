@@ -7,7 +7,11 @@
     "start": "node src/index.js",
     "test": "vitest run",
     "review": "node src/review.js",
-    "summary": "node src/summary.js"
+    "summary": "node src/summary.js",
+    "start:server": "node server/index.js",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "preview:web": "npm --prefix web run preview"
   },
   "repository": {
     "type": "git",
