@@ -8,7 +8,7 @@ export function normalizeCounterparty(value) {
 
 const KEYWORD_RULES = [
   { category: "Groceries", pattern: /\b(shoprite|pick\s*n\s*pay|spar|choppies|melissa|supermarket|grocery)\b/i },
-  { category: "Food & Dining", pattern: /\b(hungry\s*lion|kfc|chicken\s*inn|nando'?s|pizza|restaurant|cafe|café|takeaway|mama\s*put)\b/i },
+  { category: "Food & Dining", pattern: /\b(hungry\s*lion|kfc|chicken\s*inn|nando'?s|pizza|restaurant|cafe|café|takeaway)\b/i },
   { category: "Transport", pattern: /\b(yango|taxi|bus|intercity|fuel|petrol|diesel|bolt)\b/i },
   { category: "Utilities", pattern: /\b(zesco|electricity|water\s*utility|lwsc|lusaka\s*water|prepaid\s*power)\b/i },
   { category: "Healthcare", pattern: /\b(pharmacy|hospital|clinic|medical|chemist)\b/i },
