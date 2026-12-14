@@ -11,7 +11,7 @@ async function performImport(text, { rules = [], enrich = null } = {}) {
 
   const existingTransactions = await loadTransactions();
   const messages = text
-    .split(/\\r?\\n/)
+    .split(/\r?\n/)
     .map((message, index) => ({ text: message.trim(), line: index + 1 }))
     .filter((message) => message.text.length > 0);
 
