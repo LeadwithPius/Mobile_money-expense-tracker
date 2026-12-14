@@ -38,7 +38,7 @@ const BUDGETS = [
   { name:"Entertainment", spent:75000, limit:150000, color:"purple" }
 ];
 
-const CATEGORIES = ["Groceries","Food & Dining","Transport","Utilities","Rent","Education","Healthcare","Shopping","Entertainment","Salary","Business Income","Transfer","Other"];
+const CATEGORIES = ["Uncategorized","Groceries","Food & Dining","Transport","Utilities","Rent","Education","Healthcare","Shopping","Entertainment","Salary","Business Income","Transfer","Other"];
 
 function fmt(value) { return money(value); }
 function Icon({ children }) { return <span className="icon" aria-hidden="true">{children}</span>; }
@@ -165,7 +165,7 @@ export default function App() {
       </header>
 
       <div className="content">
-        {usingDemo && <div className="demo-banner"><span>✦</span><div><strong>Interactive preview with sample data</strong><small>Figures and wallet balances are illustrative, not connected to your real accounts.</small></div><Badge tone="demo">DEMO MODE</Badge></div>}
+        <div className="demo-banner"><span>✦</span><div><strong>Interactive product preview</strong><small>Dashboard totals, wallet balances, budgets and reports use illustrative data. The transaction list connects to your local API when available.</small></div><Badge tone="demo">{usingDemo ? "DEMO MODE" : "SAMPLE INSIGHTS"}</Badge></div>
         {apiError && <div className="api-banner">Backend connection not available. The interface is using sample data while the API is prepared. <button onClick={refreshTransactions}>Retry</button></div>}
         {toast && <div className="toast-banner" role="status">{toast}<button onClick={() => setToast("")}>×</button></div>}
 
@@ -230,7 +230,7 @@ function Transactions({ transactions, search, setSearch, filter, setFilter, onCa
     <div className="transaction-toolbar"><label className="table-search"><Icon>⌕</Icon><input placeholder="Search description, category or ID..." value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filter-pills">{["All","Income","Expenses","Needs review"].map(v=><button key={v} className={filter===v?"filter-pill active":"filter-pill"} onClick={()=>setFilter(v)}>{v}</button>)}</div><button className="button-outline" onClick={()=>setFilter("All")}>↻ Reset</button></div>
     <section className="panel table-panel"><div className="table-title"><div><h2>All transactions</h2><p>{transactions.length} records shown</p></div><Badge tone="success">ZMW ACCOUNT</Badge></div>
       <div className="table-scroll"><table><thead><tr><th>DESCRIPTION</th><th>DATE</th><th>CATEGORY</th><th>ACCOUNT</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
-        {transactions.map(t=><tr key={t.id}><td><div className="table-merchant"><div className="merchant-avatar">{(t.counterparty||"T").slice(0,1).toUpperCase()}</div><div><strong>{t.counterparty||"Unknown"}</strong><small>Ref: {t.id}</small></div></div></td><td>{dateLabel(t.occurredAt)}</td><td><select className="category-select" value={t.category||"Other"} onChange={e=>onCategory(t,e.target.value)}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></td><td><span className="account-chip">{t.provider||"MTN MoMo"}</span></td><td className={t.type==="received"?"positive amount-cell":"amount-cell"}>{t.type==="received"?"+":"−"}{fmt(t.amount)}</td><td><Badge tone={t.status==="Review"?"warning":"success"}>{t.status||"Confirmed"}</Badge></td></tr>)}
+        {transactions.map(t=><tr key={t.id}><td><div className="table-merchant"><div className="merchant-avatar">{(t.counterparty||"T").slice(0,1).toUpperCase()}</div><div><strong>{t.counterparty||"Unknown"}</strong><small>Ref: {t.id}</small></div></div></td><td>{dateLabel(t.occurredAt)}</td><td><select className="category-select" value={CATEGORIES.includes(t.category) ? t.category : "Other"} onChange={e=>onCategory(t,e.target.value)}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></td><td><span className="account-chip">{t.provider||"MTN MoMo"}</span></td><td className={t.type==="received"?"positive amount-cell":"amount-cell"}>{t.type==="received"?"+":"−"}{fmt(t.amount)}</td><td><Badge tone={t.status==="Review"?"warning":"success"}>{t.status||"Confirmed"}</Badge></td></tr>)}
         {transactions.length===0&&<tr><td colSpan="6" className="empty-cell">No transactions match these filters.</td></tr>}
       </tbody></table></div>
       <div className="table-footer"><span>Showing {transactions.length} transactions</span><span>Amounts displayed in ZMW</span></div>
