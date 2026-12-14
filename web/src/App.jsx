@@ -92,6 +92,7 @@ export default function App() {
       })));
       setUsingDemo(false);
       setApiError("");
+      await refreshSummary(month);
     } catch (error) {
       setBackendAvailable(false);
       setTransactions(DEMO_TRANSACTIONS);
@@ -115,7 +116,7 @@ export default function App() {
   useEffect(() => { refreshTransactions(); }, []);
   useEffect(() => {
     if (backendAvailable) refreshSummary(month);
-  }, [backendAvailable, month]);
+  }, [month]);
 
   const pending = transactions.filter(t => t.status === "Review" || isPending(t)).length;
   const visibleTransactions = useMemo(() => transactions.filter(t => {
