@@ -1,7 +1,13 @@
 import { readFile, mkdir, writeFile, rename, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
-export const privateFolder = new URL("../private/", import.meta.url);
+const defaultPrivateFolder = new URL("../private/", import.meta.url);
+const configuredDataDirectory = process.env.EXPENSE_DATA_DIR;
+export const privateFolder = configuredDataDirectory
+  ? pathToFileURL(resolve(configuredDataDirectory) + sep)
+  : defaultPrivateFolder;
 const transactionsFile = new URL(
   "transactions.json",
   privateFolder
