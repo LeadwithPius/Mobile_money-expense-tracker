@@ -1,7 +1,7 @@
 import { readFile, mkdir, writeFile, rename, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
-const privateFolder = new URL("../private/", import.meta.url);
+export const privateFolder = new URL("../private/", import.meta.url);
 const transactionsFile = new URL(
   "transactions.json",
   privateFolder
