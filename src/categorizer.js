@@ -1,15 +1,17 @@
+import { keywordCategory, normalizeCounterparty } from "./merchantRules.js";
+
 const PAYMENT_RULES = [
   {
     category: "Mobile Data",
-    pattern: /\b(?:mobile\s+money\s+data\s+bundle|data\s+bundles?)\b/i
+    pattern: /\\b(?:mobile\\s+money\\s+data\\s+bundle|data\\s+bundles?)\\b/i
   },
   {
     category: "Airtime",
-    pattern: /\bairtime\b/i
+    pattern: /\\bairtime\\b/i
   }
 ];
 
-export function categorizeTransaction(transaction) {
+export function categorizeTransaction(transaction, { rules = [] } = {}) {
   if (
     transaction === null ||
     typeof transaction !== "object" ||
@@ -44,10 +46,26 @@ export function categorizeTransaction(transaction) {
         ? transaction.counterparty.trim()
         : "";
 
-    const rule = PAYMENT_RULES.find(({ pattern }) =>
-      pattern.test(counterparty)
-    );
+    const key = normalizeCounterparty(counterparty);
+    const learned = Array.isArray(rules)
+      ? rules.find((rule) =>
+          normalizeCounterparty(rule.normalizedCounterparty ?? rule.counterparty) === key
+        )
+      : null;
 
+    if (learned) {
+      return {
+        ...transaction,
+        category: learned.category,
+        categorySource: "user_rule",
+        needsCategoryReview: false,
+        countsAsExpense: learned.category === "Transfer"
+          ? false
+          : Boolean(learned.countsAsExpense)
+      };
+    }
+
+    const rule = PAYMENT_RULES.find(({ pattern }) => pattern.test(counterparty));
     if (rule) {
       return {
         ...transaction,
@@ -57,8 +75,18 @@ export function categorizeTransaction(transaction) {
         countsAsExpense: true
       };
     }
-  }
 
+    const suggestedCategory = keywordCategory(counterparty);
+    if (suggestedCategory) {
+      return {
+        ...transaction,
+        category: suggestedCategory,
+        categorySource: "keyword",
+        needsCategoryReview: true,
+        countsAsExpense: true
+      };
+    }
+  }
 
   return {
     ...transaction,
