@@ -38,7 +38,7 @@ const BUDGETS = [
   { name:"Entertainment", spent:75000, limit:150000, color:"purple" }
 ];
 
-const PAYMENT_CATEGORIES = ["Uncategorized","Airtime","Mobile Data","Groceries","Food & Dining","Transport","Utilities","Rent","Education","Healthcare","Shopping","Entertainment","Transfer","Other"];
+const PAYMENT_CATEGORIES = ["Airtime","Mobile Data","Groceries","Food & Dining","Transport","Utilities","Rent","Education","Healthcare","Shopping","Entertainment","Transfer","Other"];
 const RECEIVED_CATEGORIES = ["Money Received","Salary","Business Income","Gift","Refund","Loan Received","Transfer","Other Money Received"];
 const categoryOptions = (transaction) => transaction.type === "received"
   ? RECEIVED_CATEGORIES
@@ -193,7 +193,7 @@ export default function App() {
       </header>
 
       <div className="content">
-        <div className="demo-banner"><span>✦</span><div><strong>Interactive product preview</strong><small>Dashboard totals, wallet balances, budgets and reports use illustrative data. The transaction list connects to your local API when available.</small></div><Badge tone="demo">{usingDemo ? "DEMO MODE" : "SAMPLE INSIGHTS"}</Badge></div>
+        <div className="demo-banner"><span>✦</span><div><strong>Interactive product preview</strong><small>Transactions and selected-month totals connect to the local API. Wallet balances, budgets and historical charts remain illustrative until those features are implemented.</small></div><Badge tone="demo">{usingDemo ? "DEMO MODE" : "LIVE TRANSACTIONS"}</Badge></div>
         {apiError && <div className="api-banner">Backend connection not available. The interface is using sample data while the API is prepared. <button onClick={refreshTransactions}>Retry</button></div>}
         {toast && <div className="toast-banner" role="status">{toast}<button onClick={() => setToast("")}>×</button></div>}
 
@@ -281,7 +281,7 @@ function Transactions({ transactions, search, setSearch, filter, setFilter, onCa
     <div className="transaction-toolbar"><label className="table-search"><Icon>⌕</Icon><input placeholder="Search description, category or ID..." value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filter-pills">{["All","Income","Expenses","Needs review"].map(v=><button key={v} className={filter===v?"filter-pill active":"filter-pill"} onClick={()=>setFilter(v)}>{v}</button>)}</div><button className="button-outline" onClick={()=>setFilter("All")}>↻ Reset</button></div>
     <section className="panel table-panel"><div className="table-title"><div><h2>All transactions</h2><p>{transactions.length} records shown</p></div><Badge tone="success">ZMW ACCOUNT</Badge></div>
       <div className="table-scroll"><table><thead><tr><th>DESCRIPTION</th><th>DATE</th><th>CATEGORY</th><th>ACCOUNT</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
-        {transactions.map(t=><tr key={t.id}><td><div className="table-merchant"><div className="merchant-avatar">{(t.counterparty||"T").slice(0,1).toUpperCase()}</div><div><strong>{t.counterparty||"Unknown"}</strong><small>Ref: {t.id}</small></div></div></td><td>{dateLabel(t.occurredAt)}</td><td><select className="category-select" value={categoryOptions(t).includes(t.category) ? t.category : categoryOptions(t)[0]} onChange={e=>onCategory(t,e.target.value)}>{categoryOptions(t).map(c=><option key={c}>{c}</option>)}</select></td><td><span className="account-chip">{t.provider||"MTN MoMo"}</span></td><td className={t.type==="received"?"positive amount-cell":"amount-cell"}>{t.type==="received"?"+":"−"}{fmt(t.amount)}</td><td><Badge tone={t.status==="Review"?"warning":"success"}>{t.status||"Confirmed"}</Badge></td></tr>)}
+        {transactions.map(t=><tr key={t.id}><td><div className="table-merchant"><div className="merchant-avatar">{(t.counterparty||"T").slice(0,1).toUpperCase()}</div><div><strong>{t.counterparty||"Unknown"}</strong><small>Ref: {t.id}</small></div></div></td><td>{dateLabel(t.occurredAt)}</td><td><select className="category-select" value={categoryOptions(t).includes(t.category) ? t.category : ""} onChange={e=>onCategory(t,e.target.value)}><option value="" disabled>{t.category || "Select category"}</option>{categoryOptions(t).map(c=><option key={c}>{c}</option>)}</select></td><td><span className="account-chip">{t.provider||"MTN MoMo"}</span></td><td className={t.type==="received"?"positive amount-cell":"amount-cell"}>{t.type==="received"?"+":"−"}{fmt(t.amount)}</td><td><Badge tone={t.status==="Review"?"warning":"success"}>{t.status||"Confirmed"}</Badge></td></tr>)}
         {transactions.length===0&&<tr><td colSpan="6" className="empty-cell">No transactions match these filters.</td></tr>}
       </tbody></table></div>
       <div className="table-footer"><span>Showing {transactions.length} transactions</span><span>Amounts displayed in ZMW</span></div>
