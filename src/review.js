@@ -4,43 +4,7 @@ import { stdin as input, stdout as output } from "node:process";
 import {loadTransactions,saveTransactions} from "./storage.js";
 import { withStorageLock } from "./storageQueue.js";
 
-const PAYMENT_CATEGORIES = [
-  "Airtime",
-  "Mobile Data",
-  "Groceries",
-  "Food & Dining",
-  "Transport",
-  "Utilities",
-  "Rent",
-  "Education",
-  "Healthcare",
-  "Shopping",
-  "Entertainment",
-  "Transfer",
-  "Other"
-];
-
-const RECEIVED_CATEGORIES = [
-  "Salary",
-  "Business Income",
-  "Gift",
-  "Refund",
-  "Loan Received",
-  "Transfer",
-  "Other Money Received"
-];
-
-function categoriesFor(transaction) {
-  if (transaction.type === "received") {
-    return RECEIVED_CATEGORIES;
-  }
-
-  if (transaction.type === "withdrawal") {
-    return ["Cash Withdrawal"];
-  }
-
-  return PAYMENT_CATEGORIES;
-}
+import { categoriesFor } from "./categories.js";
 
 function selectedIndex(answer, length) {
   if (!/^\d+$/.test(answer)) {
@@ -195,22 +159,6 @@ async function main() {
         console.log("No changes saved.");
         continue;
       }
-
-      const updatedTransaction = {
-        ...transaction,
-        category,
-        categorySource: "user",
-        needsCategoryReview: false,
-        countsAsExpense,
-        reviewedAt: new Date().toISOString()
-      };
-
-      const updatedTransactions = transactions.map(
-        (savedTransaction, savedIndex) =>
-          savedIndex === index
-            ? updatedTransaction
-            : savedTransaction
-      );
 
       const categoryChanges = {category,
   categorySource: "user",
