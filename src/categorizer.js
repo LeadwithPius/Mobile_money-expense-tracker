@@ -3,11 +3,11 @@ import { keywordCategory, normalizeCounterparty } from "./merchantRules.js";
 const PAYMENT_RULES = [
   {
     category: "Mobile Data",
-    pattern: /\\b(?:mobile\\s+money\\s+data\\s+bundle|data\\s+bundles?)\\b/i
+    pattern: /\b(?:mobile\s+money\s+data\s+bundle|data\s+bundles?)\b/i
   },
   {
     category: "Airtime",
-    pattern: /\\bairtime\\b/i
+    pattern: /\bairtime\b/i
   }
 ];
 
