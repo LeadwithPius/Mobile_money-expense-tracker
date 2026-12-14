@@ -58,6 +58,7 @@ export default function App() {
   const [active, setActive] = useState("dashboard");
   const [transactions, setTransactions] = useState(DEMO_TRANSACTIONS);
   const [usingDemo, setUsingDemo] = useState(true);
+  const [backendAvailable, setBackendAvailable] = useState(false);
   const [apiError, setApiError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -74,6 +75,7 @@ export default function App() {
   async function refreshTransactions() {
     try {
       const result = await api.transactions();
+      setBackendAvailable(true);
       if (Array.isArray(result.transactions) && result.transactions.length) {
         setTransactions(result.transactions.map(t => ({...t, provider:"MTN MoMo", status:isPending(t) ? "Review" : "Confirmed"})));
         setUsingDemo(false);
@@ -83,6 +85,7 @@ export default function App() {
       }
       setApiError("");
     } catch (error) {
+      setBackendAvailable(false);
       setTransactions(DEMO_TRANSACTIONS);
       setUsingDemo(true);
       setApiError(error.message);
@@ -226,7 +229,7 @@ function Dashboard({ onNavigate, transactions }) {
 function Transactions({ transactions, search, setSearch, filter, setFilter, onCategory, onImport, showImport, smsText, setSmsText, importing, importMessages, usingDemo }) {
   return <>
     <div className="welcome-row"><div><p className="eyebrow">YOUR ACTIVITY</p><h1>Transactions<span>.</span></h1><p className="page-subtitle">Every payment, receipt and transfer in one place.</p></div><button className="button-primary" onClick={onImport}>＋ Import SMS</button></div>
-    {showImport && <section className="panel import-panel"><div className="section-heading"><div><h2>Import mobile money messages</h2><p>Paste MTN messages, one per line.</p></div><button className="close-button" onClick={onImport}>×</button></div><textarea value={smsText} onChange={e=>setSmsText(e.target.value)} placeholder="Y’ello. Payment of ZMW ..."/><button className="button-primary" disabled={!smsText.trim()||importing||usingDemo} onClick={importMessages}>{importing?"Importing…":"Analyse and import"}</button>{usingDemo&&<small className="muted-note">Connect and start the backend to import real messages.</small>}</section>}
+    {showImport && <section className="panel import-panel"><div className="section-heading"><div><h2>Import mobile money messages</h2><p>Paste MTN messages, one per line.</p></div><button className="close-button" onClick={onImport}>×</button></div><textarea value={smsText} onChange={e=>setSmsText(e.target.value)} placeholder="Y’ello. Payment of ZMW ..."/><button className="button-primary" disabled={!smsText.trim()||importing||!backendAvailable} onClick={importMessages}>{importing?"Importing…":"Analyse and import"}</button>{!backendAvailable&&<small className="muted-note">Start the local backend to enable SMS imports.</small>}</section>}
     <div className="transaction-toolbar"><label className="table-search"><Icon>⌕</Icon><input placeholder="Search description, category or ID..." value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filter-pills">{["All","Income","Expenses","Needs review"].map(v=><button key={v} className={filter===v?"filter-pill active":"filter-pill"} onClick={()=>setFilter(v)}>{v}</button>)}</div><button className="button-outline" onClick={()=>setFilter("All")}>↻ Reset</button></div>
     <section className="panel table-panel"><div className="table-title"><div><h2>All transactions</h2><p>{transactions.length} records shown</p></div><Badge tone="success">ZMW ACCOUNT</Badge></div>
       <div className="table-scroll"><table><thead><tr><th>DESCRIPTION</th><th>DATE</th><th>CATEGORY</th><th>ACCOUNT</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
