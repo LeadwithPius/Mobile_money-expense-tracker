@@ -173,7 +173,7 @@ export default function App() {
         {toast && <div className="toast-banner" role="status">{toast}<button onClick={() => setToast("")}>×</button></div>}
 
         {active === "dashboard" && <Dashboard onNavigate={setActive} transactions={transactions} />}
-        {active === "transactions" && <Transactions transactions={visibleTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onCategory={correctCategory} onImport={() => setShowImport(v => !v)} showImport={showImport} smsText={smsText} setSmsText={setSmsText} importing={importing} importMessages={importMessages} usingDemo={usingDemo} />}
+        {active === "transactions" && <Transactions transactions={visibleTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onCategory={correctCategory} onImport={() => setShowImport(v => !v)} showImport={showImport} smsText={smsText} setSmsText={setSmsText} importing={importing} importMessages={importMessages} backendAvailable={backendAvailable} />}
         {active === "budgets" && <Budgets period={budgetPeriod} setPeriod={setBudgetPeriod} />}
         {active === "wallets" && <Wallets />}
         {active === "reports" && <Reports month={month} setMonth={setMonth} />}
@@ -226,7 +226,7 @@ function Dashboard({ onNavigate, transactions }) {
   </>;
 }
 
-function Transactions({ transactions, search, setSearch, filter, setFilter, onCategory, onImport, showImport, smsText, setSmsText, importing, importMessages, usingDemo }) {
+function Transactions({ transactions, search, setSearch, filter, setFilter, onCategory, onImport, showImport, smsText, setSmsText, importing, importMessages, backendAvailable }) {
   return <>
     <div className="welcome-row"><div><p className="eyebrow">YOUR ACTIVITY</p><h1>Transactions<span>.</span></h1><p className="page-subtitle">Every payment, receipt and transfer in one place.</p></div><button className="button-primary" onClick={onImport}>＋ Import SMS</button></div>
     {showImport && <section className="panel import-panel"><div className="section-heading"><div><h2>Import mobile money messages</h2><p>Paste MTN messages, one per line.</p></div><button className="close-button" onClick={onImport}>×</button></div><textarea value={smsText} onChange={e=>setSmsText(e.target.value)} placeholder="Y’ello. Payment of ZMW ..."/><button className="button-primary" disabled={!smsText.trim()||importing||!backendAvailable} onClick={importMessages}>{importing?"Importing…":"Analyse and import"}</button>{!backendAvailable&&<small className="muted-note">Start the local backend to enable SMS imports.</small>}</section>}
